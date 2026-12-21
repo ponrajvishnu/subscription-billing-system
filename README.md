@@ -64,3 +64,60 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Usage aggregation
+
+Dispatch aggregation for a date (defaults to yesterday):
+
+```powershell
+php artisan usage:aggregate-daily
+php artisan usage:aggregate-daily 2026-09-10
+```
+
+The scheduler dispatches yesterday's aggregation daily at 01:00. Run the scheduler:
+
+```powershell
+php artisan schedule:work
+```
+
+Queue worker commands:
+
+```powershell
+# Local exercise/development with QUEUE_CONNECTION=sync
+php artisan usage:aggregate-daily 2026-09-10
+
+# When a persistent queue connection is configured
+php artisan queue:work
+php artisan queue:work redis --queue=default
+php artisan queue:listen redis --queue=default
+php artisan queue:failed
+```
+
+Redis is not required for the current local fallback (`QUEUE_CONNECTION=sync`). For Redis, configure a reachable Redis server and PHP Redis client, set `QUEUE_CONNECTION=redis`, then use the Redis worker commands above.
+
+## Billing rules
+
+- Billing periods use exclusive end boundaries: `[billing_period_start, billing_period_end)`.
+- Subscription and plan periods use the same exclusive-end convention.
+- Proration uses actual active calendar dates: `base_price × active_cycle_days / actual_cycle_days`.
+- Plan changes create plan segments. Usage is assigned to the segment whose period contains the usage date.
+- Each plan segment receives its full configured included allowance; allowances are not pooled across segments. Segment usage is compared independently to that segment allowance.
+- Overage is `max(0, segment_usage - segment_included_units) × segment_overage_rate`.
+- Monetary calculations use PHP `bcmath` and round invoice money to two decimal places with decimal half-up rounding.
+- Monthly and yearly cycles are supported through configured absolute period start/end dates; the engine does not assume a fixed number of days.
+- Due invoice dispatch:
+
+```powershell
+php artisan billing:generate-due
+php artisan queue:work
+php artisan schedule:work
+```
+
+## Mid-cycle plan changes
+
+- Plan changes are performed in the subscription plan-change API.
+- Effective timestamps must fall inside the active billing cycle and after the current open period start.
+- The service locks the subscription and periods, closes the current period at the effective timestamp, creates a snapshot period for the new plan, and records an audit row.
+- Period intervals are `[starts_at, ends_at)`.
+- Usage is assigned to periods during ingestion and stored in `period_usage_summaries` for period-aware billing.
+- Historical period snapshots and invoices are not overwritten.
