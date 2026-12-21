@@ -145,3 +145,42 @@ USAGE_RATE_LIMIT_PER_MINUTE=120
 - Send `X-API-Key: <key>` to apply API-key-based limiting. Requests without a key are limited by IP.
 - The wireframe default is 120 requests/minute.
 - Exceeding the limit returns HTTP 429 through Laravel throttle middleware.
+
+## Merchant dashboard
+
+`GET /api/merchants/{id}/dashboard` returns merchant-isolated usage and billing projections.
+
+- Top-5 and churn calculations use calendar-month summaries.
+- Current-cycle usage uses the first active subscription's configured billing period.
+- Projected revenue uses average daily usage and the active plan/rate for each active subscription.
+- A previous-month usage of zero is not used for a churn-risk percentage; only positive previous usage can trigger >50% drop detection.
+- Dashboard responses are cached for 60 seconds.
+
+Example:
+
+```json
+{
+  "success": true,
+  "data": {
+    "merchant_id": 1,
+    "current_cycle_usage": 184320,
+    "total_included_usage_allowance": 250000,
+    "projected_overage_revenue": "42600.00",
+    "active_plan": {
+      "id": 2,
+      "name": "Pro",
+      "billing_cycle": "monthly",
+      "included_units": 250000,
+      "overage_rate": "0.170000"
+    },
+    "top_customers_this_month": [],
+    "churn_risk": [],
+    "daily_usage_trend": [],
+    "system_status": {
+      "pricing_cache": {"status": "available", "store": "file"},
+      "aggregation_queue": {"status": "synchronous", "connection": "sync"},
+      "usage_api_rate_limiting": {"status": "configured", "limit_per_minute": 120}
+    }
+  }
+}
+```

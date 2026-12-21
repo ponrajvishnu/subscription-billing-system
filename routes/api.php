@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\UsageController;
+use App\Http\Controllers\Api\DashboardController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,7 @@ Route::get('/health', HealthController::class);
 Route::post('/usage', [UsageController::class, 'store'])->middleware('throttle:usage');
 
 Route::apiResource('merchants', MerchantController::class)->only(['store', 'show']);
+Route::get('merchants/{merchant}/dashboard', [DashboardController::class, 'show']);
 Route::apiResource('merchants.plans', PlanController::class)
     ->parameters(['plans' => 'plan'])
     ->only(['index', 'store', 'show']);
