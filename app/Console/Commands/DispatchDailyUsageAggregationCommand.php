@@ -17,21 +17,20 @@ class DispatchDailyUsageAggregationCommand extends Command
             ?: now()->subDay()->toDateString();
 
         $dispatched = 0;
+        $dispatchedKeys = [];
 
         UsageEvent::query()
             ->whereDate('usage_date', $date)
             ->select(['id', 'merchant_id', 'customer_id'])
-            ->chunkById(1000, function ($events) use ($date, &$dispatched) {
-                $pageKeys = [];
-
+            ->chunkById(1000, function ($events) use ($date, &$dispatched, &$dispatchedKeys) {
                 foreach ($events as $event) {
                     $key = $event->merchant_id . ':' . $event->customer_id;
 
-                    if (isset($pageKeys[$key])) {
+                    if (isset($dispatchedKeys[$key])) {
                         continue;
                     }
 
-                    $pageKeys[$key] = true;
+                    $dispatchedKeys[$key] = true;
                     $dispatched++;
                     AggregateDailyUsageJob::dispatch(
                         (int) $event->merchant_id,

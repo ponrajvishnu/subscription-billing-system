@@ -33,9 +33,9 @@ class BillingCalculationService
         $subtotalParts = [];
 
         foreach ($periods as $period) {
-            $periodStart = CarbonImmutable::parse($period->starts_at)->startOfDay();
+            $periodStart = CarbonImmutable::parse($period->starts_at);
             $periodEnd = $period->ends_at
-                ? CarbonImmutable::parse($period->ends_at)->startOfDay()
+                ? CarbonImmutable::parse($period->ends_at)
                 : $cycleEnd;
 
             $overlapStart = $periodStart->greaterThan($cycleStart) ? $periodStart : $cycleStart;
@@ -53,9 +53,13 @@ class BillingCalculationService
                 $cycleEnd
             );
 
+            $usageEndDate = $overlapEnd->format('H:i:s') === '00:00:00'
+                ? $overlapEnd->subDay()->toDateString()
+                : $overlapEnd->toDateString();
+
             $usage = (int) SubscriptionPeriodUsageSummary::query()
                 ->where('subscription_period_id', $period->id)
-                ->whereBetween('usage_date', [$overlapStart->toDateString(), $overlapEnd->subDay()->toDateString()])
+                ->whereBetween('usage_date', [$overlapStart->toDateString(), $usageEndDate])
                 ->sum('units');
 
             $usageCalculation = $this->usageCalculator->calculate(

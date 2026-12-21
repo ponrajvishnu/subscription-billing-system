@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DailyUsageSummary;
 use App\Models\UsageEvent;
+use App\Models\SubscriptionPeriodUsageSummary;
 use Illuminate\Support\Facades\DB;
 
 class DailyUsageAggregationService
@@ -38,8 +39,14 @@ class DailyUsageAggregationService
                 'updated_at' => $now,
             ]], ['merchant_id', 'customer_id', 'usage_date'], ['units', 'updated_at']);
 
+            SubscriptionPeriodUsageSummary::query()
+                ->where('merchant_id', $merchantId)
+                ->where('customer_id', $customerId)
+                ->whereDate('usage_date', $usageDate)
+                ->delete();
+
             foreach ($periodUnits as $periodId => $periodUnitCount) {
-                \App\Models\SubscriptionPeriodUsageSummary::query()->upsert([[
+                SubscriptionPeriodUsageSummary::query()->upsert([[
                     'merchant_id' => $merchantId,
                     'customer_id' => $customerId,
                     'subscription_period_id' => $periodId,

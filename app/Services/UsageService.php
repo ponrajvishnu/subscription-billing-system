@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\Merchant;
 use App\Models\Subscription;
-use App\Models\SubscriptionPeriodUsageSummary;
 use App\Models\UsageEvent;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -84,24 +83,23 @@ class UsageService
         try {
             $event = DB::transaction(function () use ($attributes) {
                 $event = UsageEvent::create($attributes);
-                $summary = SubscriptionPeriodUsageSummary::where([
-                    'merchant_id' => $attributes['merchant_id'],
-                    'customer_id' => $attributes['customer_id'],
-                    'subscription_period_id' => $attributes['subscription_period_id'],
-                    'usage_date' => $attributes['usage_date'],
-                ])->lockForUpdate()->first();
+                $now = now()->format('Y-m-d H:i:s');
 
-                if ($summary) {
-                    $summary->increment('units', (int) $attributes['units']);
-                } else {
-                    SubscriptionPeriodUsageSummary::create([
-                        'merchant_id' => $attributes['merchant_id'],
-                        'customer_id' => $attributes['customer_id'],
-                        'subscription_period_id' => $attributes['subscription_period_id'],
-                        'usage_date' => $attributes['usage_date'],
-                        'units' => $attributes['units'],
-                    ]);
-                }
+                DB::statement(
+                    'INSERT INTO period_usage_summaries
+                        (merchant_id, customer_id, subscription_period_id, usage_date, units, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE units = units + VALUES(units), updated_at = VALUES(updated_at)',
+                    [
+                        $attributes['merchant_id'],
+                        $attributes['customer_id'],
+                        $attributes['subscription_period_id'],
+                        $attributes['usage_date'],
+                        $attributes['units'],
+                        $now,
+                        $now,
+                    ]
+                );
 
                 return $event;
             });
@@ -135,8 +133,7 @@ class UsageService
     private function isUniqueConstraintViolation(QueryException $exception): bool
     {
         $errorCode = (string) $exception->errorInfo[1];
-        $sqlState = (string) ($exception->errorInfo[0] ?? '');
 
-        return $errorCode === '1062' || $sqlState === '23000';
+        return $errorCode === '1062';
     }
 }

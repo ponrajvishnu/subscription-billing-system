@@ -36,6 +36,22 @@ class DecimalAndUsageCalculatorTest extends TestCase
         $this->assertSame('1500.00', $result['amount']);
     }
 
+    public function test_proration_preserves_intraday_active_seconds()
+    {
+        $service = new ProrationService();
+        $result = $service->calculate(
+            '3000.00',
+            CarbonImmutable::parse('2026-09-16 12:00:00'),
+            CarbonImmutable::parse('2026-10-01 00:00:00'),
+            CarbonImmutable::parse('2026-09-01 00:00:00'),
+            CarbonImmutable::parse('2026-10-01 00:00:00')
+        );
+
+        $this->assertEqualsWithDelta(14.5, (float) $result['active_days'], 0.0001);
+        $this->assertSame(30, $result['cycle_days']);
+        $this->assertSame('1450.00', $result['amount']);
+    }
+
     public function test_money_rounding_is_decimal_safe()
     {
         $calculator = new DecimalCalculator();
