@@ -121,3 +121,27 @@ php artisan schedule:work
 - Period intervals are `[starts_at, ends_at)`.
 - Usage is assigned to periods during ingestion and stored in `period_usage_summaries` for period-aware billing.
 - Historical period snapshots and invoices are not overwritten.
+
+## Plan caching and usage rate limiting
+
+- Plan and pricing lookups use `billing:merchant:{merchant_id}:plans` and `billing:merchant:{merchant_id}:plan:{plan_id}`.
+- TTL is configurable through `PLAN_CACHE_TTL` (default 3600 seconds).
+- Redis is used when `CACHE_DRIVER=redis` and a reachable Redis server/PHP client are configured.
+- Plan create/save/delete operations invalidate the merchant plan list and affected plan key.
+- Historical invoice generation reads persisted `subscription_periods` snapshots, not the plan cache.
+
+```powershell
+# Local fallback
+CACHE_DRIVER=file
+PLAN_CACHE_TTL=3600
+USAGE_RATE_LIMIT_PER_MINUTE=120
+
+# Redis example when Redis is available
+CACHE_DRIVER=redis
+USAGE_RATE_LIMIT_PER_MINUTE=120
+```
+
+- `POST /api/usage` is limited to `USAGE_RATE_LIMIT_PER_MINUTE` requests per minute.
+- Send `X-API-Key: <key>` to apply API-key-based limiting. Requests without a key are limited by IP.
+- The wireframe default is 120 requests/minute.
+- Exceeding the limit returns HTTP 429 through Laravel throttle middleware.

@@ -9,6 +9,23 @@ class Plan extends Model
 {
     use HasFactory;
 
+    protected static function booted()
+    {
+        static::saved(function (Plan $plan) {
+            app(\App\Services\PlanService::class)->forgetPlan(
+                (int) $plan->merchant_id,
+                (int) $plan->id
+            );
+        });
+
+        static::deleted(function (Plan $plan) {
+            app(\App\Services\PlanService::class)->forgetPlan(
+                (int) $plan->merchant_id,
+                (int) $plan->id
+            );
+        });
+    }
+
     protected $fillable = [
         'merchant_id',
         'name',

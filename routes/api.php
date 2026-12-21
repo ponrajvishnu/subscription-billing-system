@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/health', HealthController::class);
-Route::post('/usage', [UsageController::class, 'store']);
+Route::post('/usage', [UsageController::class, 'store'])->middleware('throttle:usage');
 
 Route::apiResource('merchants', MerchantController::class)->only(['store', 'show']);
 Route::apiResource('merchants.plans', PlanController::class)
