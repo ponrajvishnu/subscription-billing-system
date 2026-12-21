@@ -414,6 +414,147 @@ Provide example JSON responses and complete implementation.
 
 ---
 
+# Phase 9.1 – Merchant Dashboard Frontend UI Development
+
+I am developing the Mallow Technologies Senior Laravel Developer take-home assignment.
+
+Project: Subscription Billing & Usage-Metering System.
+
+## Reference Documents
+
+Follow these documents:
+
+1. Original Mallow Technologies Assignment PDF.
+2. `prompt.md` – Master development instructions and phase requirements.
+3. `task.md`, if available.
+4. Existing Laravel project and completed implementation.
+
+## Objective
+
+Develop a clean, professional and responsive Merchant Dashboard UI based on the low-fidelity dashboard wireframe shown on page 2 of the original assignment PDF.
+
+The PDF wireframe is a layout and data reference. Do not attempt to reproduce it pixel by pixel. Focus on a usable, professional dashboard.
+
+## Important Scope
+
+1. This is an optional frontend presentation layer for the required dashboard functionality.
+2. The dashboard API and backend business logic must remain the source of truth.
+3. Do not create fake or hardcoded business metrics.
+4. Use actual data returned by the implemented dashboard API.
+5. Do not modify existing billing, usage aggregation or subscription business logic unnecessarily.
+
+## Dashboard UI Components
+
+Implement the following sections:
+
+### 1. Dashboard Summary Cards
+
+- Current Cycle Usage.
+- Total Included Usage Allowance.
+- Projected Overage Revenue.
+- Active Subscription Plan.
+
+### 2. Top 5 Customers by Usage
+
+Display:
+
+- Customer name.
+- Total usage.
+- Percentage of included allowance.
+- Usage ranking.
+
+Sort customers by usage in descending order.
+
+### 3. Churn Risk Customers
+
+Display customers whose usage has dropped by more than 50% compared with the previous month.
+
+Show:
+
+- Customer name.
+- Previous-month usage.
+- Current-month usage.
+- Percentage of usage reduction.
+
+Handle missing previous-month data correctly.
+
+### 4. Daily Usage Trend
+
+Display the daily usage trend for the last 30 calendar days using a suitable chart.
+
+- Show dates and usage values.
+- Include zero-usage dates.
+- Use actual API response data.
+- Handle loading and empty states.
+
+### 5. System Status
+
+Display informational status for:
+
+- Plan/pricing cache.
+- Usage aggregation queue.
+- Usage API rate limiting.
+
+Do not present these informational indicators as verified infrastructure health unless the backend actually provides that information.
+
+## Technical Requirements
+
+1. First inspect the existing project and identify whether a frontend framework is already configured.
+2. Reuse the existing frontend stack and project structure.
+3. If React is already available, use the existing React setup.
+4. If no frontend framework exists, recommend the simplest suitable implementation before adding dependencies.
+5. Integrate with the existing Laravel dashboard endpoint:
+   `GET /api/merchants/{id}/dashboard`
+6. Use the existing authentication and authorization approach.
+7. Handle API errors, loading states and empty responses.
+8. Make the UI responsive for desktop, tablet and mobile.
+9. Use reusable components where appropriate.
+10. Avoid unnecessary packages and dependencies.
+
+## Design Guidelines
+
+- Professional SaaS admin dashboard.
+- Clean layout with readable typography.
+- Consistent spacing and colors.
+- Summary cards at the top.
+- Customer usage table.
+- Churn risk panel.
+- 30-day usage chart.
+- Informational system status panel.
+- Clear labels and appropriate formatting for monetary values and usage units.
+
+Use the PDF wireframe as the functional layout reference, not as a strict visual template.
+
+## Development Rules
+
+- Implement only this requested frontend phase.
+- Inspect existing files before making changes.
+- Do not overwrite existing working code unnecessarily.
+- Do not regenerate the Laravel backend.
+- Do not change existing API response structures without explaining why.
+- Provide complete executable code with exact file paths.
+- Do not invent API fields.
+- If the API does not return a required field, identify the gap before implementation.
+- Do not claim successful integration without actually verifying it.
+
+## Expected Output
+
+1. Existing frontend architecture analysis.
+2. Recommended UI implementation approach.
+3. List of files to create or modify.
+4. Complete implementation code.
+5. Exact commands to run.
+6. API integration details.
+7. Expected dashboard appearance and behaviour.
+8. Testing and verification results.
+9. Known limitations.
+
+Do not start unrelated phases.
+
+Wait for my approval before implementing this phase.
+
+---
+
 ## Phase 10: Automated Testing and Quality Review
 
 Review the entire application against the original assignment requirements.
@@ -544,4 +685,124 @@ Identify missing features and bugs.
 
 Do not mark any item as completed without evidence from the actual code or test results.
 
-Finally, provide a GitHub submission checklist and a 5–10 minute application walkthrough recording script.
+# Laravel Repository Review and Fix Task
+
+You are working directly inside an existing Laravel repository.
+
+**Execute the entire task end-to-end. Do not stop after reviewing or generating recommendations.**
+
+## Execution Rules
+
+- First inspect the repository structure, `doc/task.md`, Git status, and the complete implementation diff.
+- Understand the existing architecture and project conventions before changing code.
+- Trace each suspected issue through its complete execution path before reporting it.
+- Do not assume tests passing means the implementation is correct.
+- Fix confirmed CRITICAL and HIGH issues and straightforward MEDIUM issues.
+- Add focused Pest regression tests for every behavioral change.
+- Do not weaken existing validation, authorization, or business rules.
+- Do not make speculative changes or refactor unrelated code.
+- Preserve existing functionality and backward compatibility unless the requirements explicitly demand otherwise.
+- Run all relevant tests and quality checks after implementation.
+- If a command fails, investigate and fix the underlying issue when it is within scope. Never hide or ignore failures.
+- Do not claim that a check passed unless you actually executed it and verified its result.
+- If an operation cannot be completed because of missing infrastructure or dependencies, clearly report the limitation.
+- Continue until implementation, testing, formatting, and verification are complete.
+
+**Work in this order:** Inspect → Review → Identify → Deduplicate → Fix → Test → Format → Verify → Report.
+
+Do not stop after producing the findings report. Implement the confirmed fixes as part of this task.
+
+Follow the complete review requirements below.
+
+---
+
+## Role
+
+Act as a Senior Laravel Engineer and interviewer. Review the complete implementation against `doc/task.md` and the requirements in this prompt. Do not assume that passing tests proves the implementation is complete.
+
+## Review Scope
+
+Inspect the complete diff and all related implementation surfaces, including:
+
+- Migrations, schema constraints, indexes, and database query patterns.
+- Models, relationships, casts, scopes, and tenant boundaries.
+- DTOs, form requests, controllers, actions, services, jobs, commands, and scheduled tasks.
+- Usage ingestion, idempotency, rate limiting, aggregation, caching, billing, proration, plan changes, invoice generation, and dashboard calculations.
+- Authentication, authorization, validation, error handling, and mass assignment protections.
+- Factories, seeders, tests, README documentation, and operational setup.
+
+## Required Review Findings
+
+Identify only concrete issues and classify every finding as:
+
+| Severity | Definition |
+|---|---|
+| **CRITICAL** | Data loss, security compromise, cross-tenant exposure, incorrect billing at scale, or unrecoverable financial corruption. |
+| **HIGH** | Serious correctness, race-condition, idempotency, scalability, authorization, indexing, or production-reliability issue. |
+| **MEDIUM** | Meaningful maintainability, test-coverage, Laravel-practice, performance, documentation, or edge-case issue. |
+
+For each finding, report:
+
+1. Severity.
+2. File and line or symbol.
+3. The exact failure scenario.
+4. Why it violates the requirements or creates operational risk.
+5. A minimal, surgical fix.
+6. A regression test or verification command.
+
+### Focus Areas
+
+Focus especially on:
+
+- High-volume usage ingestion and 50L+ event scalability.
+- Missing or ineffective database indexes.
+- Concurrent duplicate usage requests and invoice jobs.
+- Queue retries, overlapping workers, transaction boundaries, and failure recovery.
+- Historical pricing, plan-segment billing, proration, overage, and invoice totals.
+- Merchant isolation and IDOR/cross-tenant access.
+- Dashboard query efficiency and accidental raw-event scans.
+- Cache correctness and invalidation after committed plan changes.
+- Missing tests for important boundary, retry, concurrency, and authorization behavior.
+
+Do not report style preferences as defects. Do not speculate without tracing the relevant code path. Do not weaken validation or authorization to make tests pass.
+
+## Remove Duplicate Code
+
+After the review, identify genuinely duplicated logic and consolidate it only when the resulting abstraction improves correctness and readability.
+
+- Prefer existing helpers, services, DTOs, scopes, and framework conventions.
+- Do not create abstractions solely to reduce line count.
+- Do not combine code with different business semantics.
+
+## Code Format and Quality
+
+Format all modified PHP files using the repository's configured formatter.
+
+- Preserve existing project conventions, strict typing, return types, readable query composition, and useful comments that explain non-obvious decisions.
+- Remove debug code, dead code, redundant imports, placeholder logic, and unnecessary comments.
+- Do not reformat unrelated files.
+
+## Implementation and Verification
+
+Fix all CRITICAL and HIGH findings and all straightforward MEDIUM findings that are directly in scope. Add or update focused Pest tests for every behavioral fix.
+
+Then run, as supported by the repository:
+
+1. Targeted tests for each changed area.
+2. The complete test suite.
+3. Static analysis.
+4. The configured formatter/check.
+5. Route and scheduler verification.
+6. `git diff --check`.
+
+Do not declare the review complete while a newly introduced test, static analysis check, formatter check, or directly related existing test is failing.
+
+## Final Review Report
+
+End with:
+
+1. A severity-ordered findings table, including fixed and accepted items.
+2. Files changed and why.
+3. Duplicate code removed or intentionally retained.
+4. Tests, static checks, formatter checks, and operational commands run.
+5. Remaining risks or assumptions, if any.

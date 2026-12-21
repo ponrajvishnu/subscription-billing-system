@@ -25,7 +25,7 @@ Route::get('/health', HealthController::class);
 Route::post('/usage', [UsageController::class, 'store'])->middleware('throttle:usage');
 
 Route::apiResource('merchants', MerchantController::class)->only(['store', 'show']);
-Route::get('merchants/{merchant}/dashboard', [DashboardController::class, 'show']);
+Route::middleware('auth:sanctum')->get('merchants/{merchant}/dashboard', [DashboardController::class, 'show']);
 Route::apiResource('merchants.plans', PlanController::class)
     ->parameters(['plans' => 'plan'])
     ->only(['index', 'store', 'show']);

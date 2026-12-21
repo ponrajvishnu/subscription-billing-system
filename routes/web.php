@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Merchant;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,3 +17,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::middleware('auth')->get('/dashboard/{merchant}', function (Merchant $merchant) {
+    abort_unless(auth()->user()->can('view', $merchant), 403);
+
+    return view('merchant-dashboard', ['merchantId' => $merchant->id]);
+})->name('merchant.dashboard');

@@ -14,6 +14,8 @@ class DashboardController extends Controller
 
     public function show(Merchant $merchant)
     {
+        $this->authorize('view', $merchant);
+
         return response()->json([
             'success' => true,
             'data' => $this->service->get($merchant),

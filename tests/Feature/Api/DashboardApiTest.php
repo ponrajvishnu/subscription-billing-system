@@ -7,9 +7,11 @@ use App\Models\DailyUsageSummary;
 use App\Models\Merchant;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class DashboardApiTest extends TestCase
@@ -21,6 +23,8 @@ class DashboardApiTest extends TestCase
         parent::setUp();
         Carbon::setTestNow('2026-12-15 12:00:00');
         CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+        $this->user = User::factory()->create();
+        Sanctum::actingAs($this->user);
     }
 
     protected function tearDown(): void
@@ -32,7 +36,7 @@ class DashboardApiTest extends TestCase
 
     public function test_dashboard_sorts_top_customers_and_calculates_churn()
     {
-        $merchant = Merchant::create(['name' => 'Dashboard Merchant']);
+        $merchant = Merchant::create(['name' => 'Dashboard Merchant', 'user_id' => $this->user->id]);
         $plan = Plan::create([
             'merchant_id' => $merchant->id,
             'name' => 'Dashboard Plan',
@@ -77,7 +81,7 @@ class DashboardApiTest extends TestCase
 
     public function test_projected_overage_is_calculated_from_daily_average()
     {
-        $merchant = Merchant::create(['name' => 'Projection Merchant']);
+        $merchant = Merchant::create(['name' => 'Projection Merchant', 'user_id' => $this->user->id]);
         $plan = Plan::create([
             'merchant_id' => $merchant->id,
             'name' => 'Projection Plan',
@@ -108,6 +112,15 @@ class DashboardApiTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['success', 'data' => ['projected_overage_revenue']])
             ->assertJsonPath('data.projected_overage_revenue', '1040.00');
+    }
+
+    public function test_authenticated_user_cannot_access_another_merchants_dashboard()
+    {
+        $otherUser = User::factory()->create();
+        $merchant = Merchant::create(['name' => 'Other Merchant', 'user_id' => $otherUser->id]);
+
+        $this->getJson("/api/merchants/{$merchant->id}/dashboard")
+            ->assertForbidden();
     }
 
     private function summary(int $merchantId, int $customerId, string $date, int $units): void
