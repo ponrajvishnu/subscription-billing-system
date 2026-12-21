@@ -10,17 +10,24 @@
 <body
     data-dashboard-url="{{ url('/api/merchants/' . $merchantId . '/dashboard') }}"
 >
-    <main class="dashboard-shell">
-        <header class="dashboard-header">
-            <div>
-                <p class="eyebrow">Subscription billing</p>
-                <h1>Merchant dashboard</h1>
-            </div>
-            <div class="header-context">
-                <span>Merchant</span>
-                <strong>#{{ $merchantId }}</strong>
-            </div>
-        </header>
+    <div class="app-frame">
+        <aside class="sidebar" aria-label="Dashboard navigation">
+            <div class="brand-mark">S</div>
+            <nav>
+                <a class="nav-item active" href="#" aria-current="page">Dashboard</a>
+            </nav>
+        </aside>
+        <main class="dashboard-shell">
+            <header class="dashboard-header">
+                <div>
+                    <p class="eyebrow">Merchant overview</p>
+                    <h1>Dashboard</h1>
+                </div>
+                <div class="header-context">
+                    <span>Merchant</span>
+                    <strong>#{{ $merchantId }}</strong>
+                </div>
+            </header>
 
         <div id="dashboard-loading" class="loading-state" role="status">
             <span class="loading-label">Loading dashboard…</span>
@@ -112,7 +119,8 @@
                     <p class="status-note">Backend configuration status, not a verified infrastructure health check.</p>
                 </article>
             </section>
-        </div>
-    </main>
+            </div>
+        </main>
+    </div>
 </body>
 </html>

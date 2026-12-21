@@ -25,7 +25,33 @@ Composer 2.7.1 was used locally.
 - Usage API throttling
 - Merchant dashboard API
 
-Authentication/authorization middleware is not implemented for the business APIs. Tenant ownership is enforced by application queries, but the project should not be presented as an authenticated multi-tenant security boundary.
+## Merchant dashboard screenshots
+
+### Desktop
+
+![Merchant dashboard desktop](docs/screenshots/merchant-dashboard-desktop.png)
+
+### Mobile
+
+![Merchant dashboard mobile](docs/screenshots/merchant-dashboard-mobile.png)
+
+### Local dashboard preview
+
+With the local Laravel and Vite servers running, open:
+
+```text
+http://127.0.0.1:8000/_preview/dashboard/{merchantId}
+```
+
+The local preview route is enabled only when `APP_ENV=local`. It authenticates the merchant's configured local owner and redirects to the normal protected dashboard route. It is unavailable outside the local environment.
+
+For example:
+
+```text
+http://127.0.0.1:8000/_preview/dashboard/449
+```
+
+Dashboard API and web routes use authentication and merchant-owner authorization. Other business APIs may not have the same authenticated tenant boundary; review route middleware before exposing those APIs.
 
 ## Architecture
 

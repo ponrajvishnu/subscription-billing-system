@@ -16,7 +16,7 @@ class DashboardPageTest extends TestCase
         $this->actingAs($user)
             ->get("/dashboard/{$merchant->id}")
             ->assertOk()
-            ->assertSee('Merchant dashboard')
+            ->assertSee('Dashboard')
             ->assertSee("/api/merchants/{$merchant->id}/dashboard", false);
     }
 
