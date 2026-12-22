@@ -1,464 +1,62 @@
 # Subscription Billing & Usage-Metering System
 
-Backend Laravel application for merchant-scoped plans, customers, subscriptions, usage metering, daily aggregation, invoice calculations, and a merchant dashboard.
+Laravel backend for a multi-tenant subscription billing and usage-metering scenario. It includes merchant, plan, customer and subscription APIs; usage ingestion and idempotency; usage aggregation; billing and invoice generation; plan-change period snapshots; a Sanctum-protected merchant dashboard; and a dashboard frontend.
 
-## Technology stack
+## Assignment requirements and implementation status
 
-- Laravel 9.52.24
-- PHP 8.0.19
-- MySQL 8.0.31
-- Laravel queues/scheduler
-- Redis is supported by Laravel configuration but Redis was unavailable in the validated local environment
+The controlling source is [docs/PHP_Senior_Developer_Mini_Task_V1.1.pdf](docs/PHP_Senior_Developer_Mini_Task_V1.1.pdf). The implementation is described in [docs/task.md](docs/task.md) and the AI implementation plan is in [docs/prompt.md](docs/prompt.md); those Markdown files contain supplementary recommendations and assumptions that are not necessarily official PDF requirements.
+
+Implemented and covered by the project:
+
+- Normalized, indexed application tables and usage summaries.
+- `POST /api/usage` with idempotency protection and usage throttling.
+- Chunked daily usage aggregation and due-invoice Artisan jobs.
+- Billing calculations, proration support, plan-change periods and invoice line items.
+- Plan/pricing caching with invalidation support.
+- Merchant dashboard API and frontend.
+- Automated tests.
+
+Known limitations:
+
+- Redis/cache/queue live infrastructure was not verified in every environment.
+- No 5-million-row benchmark or partition implementation is included.
+- The business APIs other than dashboard/user routes do not consistently have authenticated authorization.
+- `X-API-Key` is used for usage throttling; it is not API-key account authentication.
+- Intraday plan-change/usage precision has known limitations.
+- The exact real AI prompt history is not present in `prompts/prompt-log.md`.
+- A repository screen recording and external sharing/access cannot be verified locally.
+
+## Technology
+
+- Laravel 9
+- PHP 8.0+
+- MySQL
+- Laravel Sanctum
+- Laravel queues and scheduler
+- Laravel frontend/Vite assets
 - PHPUnit
-- `bcmath` for decimal billing calculations
+- Decimal/bcmath billing calculations
 
-Composer 2.7.1 was used locally.
-
-## Implemented scope
-
-- Merchant, plan, customer, and subscription REST APIs
-- Idempotent usage-event recording
-- Daily usage summaries and queued aggregation
-- Subscription period snapshots and plan-change audit history
-- Invoice generation and billing calculations
-- Plan/pricing caching
-- Usage API throttling
-- Merchant dashboard API
-
-## Merchant dashboard screenshots
-
-### Desktop
-
-![Merchant dashboard desktop](docs/screenshots/merchant-dashboard-desktop.png)
-
-### Mobile
-
-![Merchant dashboard mobile](docs/screenshots/merchant-dashboard-mobile.png)
-
-### Local dashboard preview
-
-With the local Laravel and Vite servers running, open:
-
-```text
-http://127.0.0.1:8000/_preview/dashboard/{merchantId}
-```
-
-The local preview route is enabled only when `APP_ENV=local`. It authenticates the merchant's configured local owner and redirects to the normal protected dashboard route. It is unavailable outside the local environment.
-
-For example:
-
-```text
-http://127.0.0.1:8000/_preview/dashboard/449
-```
-
-Dashboard API and web routes use authentication and merchant-owner authorization. Other business APIs may not have the same authenticated tenant boundary; review route middleware before exposing those APIs.
-
-## Architecture
-
-```text
-REST API
-  -> Form Requests
-  -> Controllers
-  -> Services
-  -> Eloquent models
-  -> MySQL
-
-POST /api/usage
-  -> validate
-  -> resolve merchant/customer/active subscription/period
-  -> insert usage_events
-  -> update period usage summary
-
-Scheduler
-  -> usage:aggregate-daily
-  -> AggregateDailyUsageJob
-  -> daily_usage_summaries
-  -> period_usage_summaries
-
-Scheduler
-  -> billing:generate-due
-  -> GenerateInvoiceJob
-  -> invoices / invoice_items
-```
-
-The implemented billing command and jobs exist, although Redis-backed queue execution was not live-tested in the validated environment.
-
-## Database schema
-
-Core tables:
-
-| Table | Purpose |
-|---|---|
-| `merchants` | Tenant records |
-| `plans` | Current merchant plan definitions |
-| `customers` | Customers belonging to a merchant |
-| `subscriptions` | Customer subscriptions and current billing period |
-| `subscription_periods` | Immutable plan/pricing snapshots for plan segments |
-| `subscription_plan_changes` | Plan-change audit records |
-| `usage_events` | Append-oriented raw usage source |
-| `daily_usage_summaries` | Merchant/customer/date usage read model |
-| `period_usage_summaries` | Subscription-period/date usage read model |
-| `invoices` | Invoice headers |
-| `invoice_items` | Invoice base/overage line items |
-
-Important relationships:
-
-- Merchant has many plans, customers, subscriptions, usage summaries, and invoices.
-- Customer belongs to a merchant and has many subscriptions.
-- Subscription belongs to a merchant, customer, and current plan.
-- Subscription has many `subscription_periods`.
-- Usage event belongs to merchant, customer, subscription, and subscription period.
-- Invoice belongs to merchant, customer, and subscription and has many invoice items.
-- Invoice items may reference a subscription period.
-
-Key uniqueness constraints:
-
-- `usage_events`: unique `(merchant_id, event_key)`
-- `daily_usage_summaries`: unique `(merchant_id, customer_id, usage_date)`
-- `period_usage_summaries`: unique `(subscription_period_id, usage_date)`
-- `invoices`: unique `(subscription_id, billing_period_start, billing_period_end)`
-- Customers: unique `(merchant_id, email)`
-- Plan-change audit: unique `(subscription_id, effective_at)`
-
-## API endpoints
-
-Unless noted otherwise, routes are under `/api`.
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Health check |
-| POST | `/merchants` | Create merchant |
-| GET | `/merchants/{merchant}` | Retrieve merchant |
-| GET | `/merchants/{merchant}/plans` | List merchant plans |
-| POST | `/merchants/{merchant}/plans` | Create plan |
-| GET | `/merchants/{merchant}/plans/{plan}` | Retrieve merchant plan |
-| GET | `/merchants/{merchant}/customers` | List merchant customers |
-| POST | `/merchants/{merchant}/customers` | Create merchant customer |
-| POST | `/merchants/{merchant}/customers/{customer}/subscriptions` | Create subscription |
-| GET | `/merchants/{merchant}/customers/{customer}/subscriptions/{subscription}` | Retrieve subscription |
-| PATCH | `/merchants/{merchant}/customers/{customer}/subscriptions/{subscription}/plan` | Change plan |
-| POST | `/usage` | Record usage |
-| GET | `/merchants/{merchant}/dashboard` | Merchant dashboard |
-
-JSON responses use, where implemented:
-
-```json
-{"success": true, "data": {}}
-```
-
-Validation failures use:
-
-```json
-{
-  "success": false,
-  "message": "The given data was invalid.",
-  "errors": {}
-}
-```
-
-Not-found responses use a JSON `success: false` response.
-
-### Create merchant
-
-Request:
-
-```http
-POST /api/merchants
-Content-Type: application/json
-
-{"name":"Acme Billing"}
-```
-
-Response:
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": 1,
-    "name": "Acme Billing",
-    "created_at": "2026-09-01T00:00:00.000000Z",
-    "updated_at": "2026-09-01T00:00:00.000000Z"
-  }
-}
-```
-
-### Create plan
-
-Request:
-
-```http
-POST /api/merchants/1/plans
-Content-Type: application/json
-
-{
-  "name": "Pro",
-  "base_price": "3000.00",
-  "billing_cycle": "monthly",
-  "included_units": 50000,
-  "overage_rate": "0.080000"
-}
-```
-
-### Create customer
-
-Request:
-
-```http
-POST /api/merchants/1/customers
-Content-Type: application/json
-
-{
-  "name": "Example Customer",
-  "email": "customer@example.com"
-}
-```
-
-### Create subscription
-
-Request:
-
-```http
-POST /api/merchants/1/customers/10/subscriptions
-Content-Type: application/json
-
-{
-  "plan_id": 2,
-  "starts_at": "2026-09-01 00:00:00",
-  "billing_period_start": "2026-09-01",
-  "billing_period_end": "2026-10-01"
-}
-```
-
-### Change plan
-
-Request:
-
-```http
-PATCH /api/merchants/1/customers/10/subscriptions/20/plan
-Content-Type: application/json
-
-{
-  "plan_id": 3,
-  "effective_at": "2026-09-16 12:00:00"
-}
-```
-
-### Record usage
-
-Request:
-
-```http
-POST /api/usage
-X-API-Key: example-api-key
-Content-Type: application/json
-
-{
-  "merchant_id": 1,
-  "customer_id": 10,
-  "idempotency_key": "evt-20260910-001",
-  "quantity": 250,
-  "occurred_at": "2026-09-10 12:00:00"
-}
-```
-
-Created response: HTTP 201.
-
-```json
-{
-  "success": true,
-  "duplicate": false,
-  "data": {
-    "id": 100,
-    "merchant_id": 1,
-    "customer_id": 10,
-    "subscription_id": 20,
-    "subscription_period_id": 30,
-    "idempotency_key": "evt-20260910-001",
-    "quantity": 250,
-    "occurred_at": "2026-09-10T12:00:00.000000Z",
-    "usage_date": "2026-09-10T00:00:00.000000Z"
-  }
-}
-```
-
-An identical retry returns HTTP 200 and `"duplicate": true`. Reusing an idempotency key with conflicting usage data is rejected.
-
-## Usage metering workflow
-
-1. Validate the request.
-2. Load the merchant-scoped customer.
-3. Resolve the customer's active subscription.
-4. Resolve the subscription period containing `occurred_at`.
-5. Insert `usage_events`.
-6. Transactionally increment/create `period_usage_summaries`.
-7. Leave invoice calculation outside the usage request.
-
-The usage table's database unique constraint `(merchant_id, event_key)` is the final duplicate protection. Application pre-checking improves existing retries, but the database constraint is the concurrency control.
-
-## Daily usage aggregation
-
-Dispatch for yesterday or a specific date:
-
-```powershell
-php artisan usage:aggregate-daily
-php artisan usage:aggregate-daily 2026-09-10
-```
-
-The scheduler dispatches `usage:aggregate-daily` daily at 01:00. The command dispatches `AggregateDailyUsageJob` for relevant merchant/customer/date combinations.
-
-The job/service reconciles raw events using `chunkById(1000)` and upserts:
-
-- `daily_usage_summaries`
-- `period_usage_summaries`
-
-Reprocessing is intended to be safe because totals are recomputed/upserted rather than blindly incremented.
-
-## Billing
-
-Formula:
-
-```text
-overage_units = max(0, total_usage - included_units)
-overage_charge = overage_units × overage_rate
-invoice = base_price + overage_charge
-```
-
-The implemented calculation is segment-based for plan changes:
-
-- Each segment uses its period snapshot.
-- Segment usage is compared to that segment's full allowance.
-- Segment allowances are not pooled.
-- Base and overage line items are stored for each segment.
-
-Proration:
-
-- Billing/plan periods use `[start, end)`.
-- `base_price × active_cycle_seconds / actual_cycle_seconds` is used for elapsed-second proration in the proration service.
-- Billing calculation normalizes some values to calendar dates/overlap in the current code; exact intraday same-day usage precision is a known limitation.
-- Monthly/yearly cycles are represented by configured absolute billing-period dates rather than one fixed implementation assumption.
-
-Mid-cycle plan changes:
-
-- A change locks the subscription and periods.
-- The current open period is closed at `effective_at`.
-- A new period starts with a snapshot of the target plan.
-- An audit row is added.
-- Historical periods and invoices are not overwritten.
-- Exact intraday period and usage precision should be considered incomplete for same-day allocation in the current implementation.
-
-Due invoices:
-
-```powershell
-php artisan billing:generate-due
-```
-
-This dispatches `GenerateInvoiceJob` for due active subscriptions. The scheduler dispatches it daily at 02:00.
-
-## Caching
-
-Plan cache keys:
-
-```text
-billing:merchant:{merchant_id}:plans
-billing:merchant:{merchant_id}:plan:{plan_id}
-```
-
-Default TTL: 3600 seconds, configurable with `PLAN_CACHE_TTL`.
-
-Plan create/save/delete operations invalidate the affected plan and merchant plan-list keys. Dashboard cache entries use a 60-second TTL.
-
-Historical invoice generation uses persisted `subscription_periods`, not mutable current-plan cache entries.
-
-Redis is used when `CACHE_DRIVER=redis` and Redis/PHP Redis support is available. Redis was not live-validated in the local environment.
-
-Example Redis-oriented environment:
-
-```dotenv
-CACHE_DRIVER=redis
-QUEUE_CONNECTION=redis
-REDIS_CLIENT=phpredis
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-PLAN_CACHE_TTL=3600
-```
-
-Do not enable Redis-backed cache/queue until the Redis service and PHP client are available.
-
-## Rate limiting
-
-`POST /api/usage` uses the `usage` throttle limiter.
-
-- Default/API-key limit: 120 requests per minute.
-- Configure with `USAGE_RATE_LIMIT_PER_MINUTE`.
-- `X-API-Key` is used as the API-key dimension.
-- Requests without `X-API-Key` are limited by IP.
-- Exceeding the limit returns HTTP 429.
-
-Redis-backed throttling is available through Laravel when Redis-backed limiter/cache infrastructure is configured, but was not live-tested locally.
-
-## Dashboard
-
-`GET /api/merchants/{merchant}/dashboard`.
-
-Implemented metrics:
-
-- Current-cycle usage: first active subscription's configured billing period, from `daily_usage_summaries`
-- Included allowance: first active subscription's active plan
-- Projected overage: active customer average daily usage extrapolated to the configured cycle, less plan allowance, multiplied by overage rate
-- Active plan: first active subscription's plan
-- Top 5 customers: calendar-month usage, descending
-- Churn risk: positive previous-month usage with current usage below 50% of previous usage
-- Daily trend: last 30 calendar days, including zero-usage dates
-- System status: informational cache/queue/rate-limit status
-
-For merchants with multiple active subscriptions and differing cycles, active-plan/current-cycle values describe the first active subscription, not a merchant-wide normalized cycle.
-
-Dashboard responses are cached for 60 seconds.
-
-## 5 million+ usage-event considerations
-
-The current schema includes append-oriented raw events and denormalized summaries.
-
-Indexes include:
-
-- `usage_events`: `(merchant_id,event_key)` unique
-- `(customer_id,usage_date)`
-- `(subscription_period_id,usage_date)`
-- `(merchant_id,usage_date,customer_id)`
-- `(merchant_id,customer_id,usage_date)` aggregation index
-
-At larger scale:
-
-- Partition `usage_events` and summaries by usage date/range if MySQL, workload, and retention requirements support it.
-- Archive/purge old raw events according to an explicit retention policy.
-- Keep targeted indexes only after `EXPLAIN`/slow-query evidence.
-- Schedule aggregation and avoid dashboard/billing raw-event scans.
-- Consider range partitioning and a period-aware/reconciled aggregate once intraday/billing precision requirements are finalized.
-
-Denormalized summaries are intentional read models, not raw-event replacement.
-
-## Installation
+## Setup
 
 Requirements:
 
-- PHP 8.0+
+- PHP 8.0.2 or newer
 - Composer
 - MySQL
-- PHP `pdo_mysql`
-- PHP `bcmath`
-- Optional Redis server and PHP Redis/Predis client
+- Required PHP extensions including `pdo_mysql` and `bcmath`
+- Node.js/npm for dashboard assets
+- Optional Redis service and PHP Redis support
 
 ```powershell
 cd C:\Learn-Study-Projects\subscription-billing-system
 composer install
+npm install
 copy .env.example .env
 php artisan key:generate
 ```
 
-Configure MySQL and optional Redis values in `.env`. Do not commit credentials.
-
-Example MySQL variables:
+Configure MySQL in `.env`:
 
 ```dotenv
 DB_CONNECTION=mysql
@@ -467,73 +65,258 @@ DB_PORT=3306
 DB_DATABASE=subscription_billing_system
 DB_USERNAME=root
 DB_PASSWORD=
+APP_URL=http://localhost
 ```
 
-Current local fallbacks:
+The `.env.example` and a typical local fallback use file cache and the synchronous queue:
 
 ```dotenv
 CACHE_DRIVER=file
 QUEUE_CONNECTION=sync
 ```
 
-## Migrations
+Run migrations:
 
 ```powershell
 php artisan migrate
-php artisan migrate:status
-php artisan migrate:fresh
 ```
 
-Use `migrate:fresh` only for disposable/local environments.
+`php artisan migrate:fresh` is destructive and should only be used in a disposable local database.
 
-## Queue and scheduler
-
-With a synchronous local queue:
-
-```powershell
-php artisan usage:aggregate-daily
-php artisan billing:generate-due
-```
-
-Persistent queue:
-
-```powershell
-php artisan queue:work
-php artisan queue:work redis --queue=default
-php artisan queue:listen redis --queue=default
-php artisan queue:failed
-```
-
-Scheduler:
-
-```powershell
-php artisan schedule:list
-php artisan schedule:work
-```
-
-Redis queue commands require a reachable Redis service and configured PHP client.
-
-## Running and testing
+Start the application and frontend:
 
 ```powershell
 php artisan serve
+npm run dev
+```
+
+`npm run dev` is appropriate for dashboard asset development. Production assets can be built with `npm run build`.
+
+## Seeders
+
+`DatabaseSeeder` is currently empty and does not call `Phase901TestDataSeeder`.
+
+The dedicated demo seeder is disabled in production and can be run explicitly in a local disposable database:
+
+```powershell
+php artisan db:seed --class="Database\Seeders\Phase901TestDataSeeder"
+```
+
+It creates Phase 901 merchant, plan, customer, subscription and usage test data. Review the seeder and only run it against a suitable local database.
+
+## Architecture
+
+```text
+API request
+  -> Form Request / route middleware
+  -> Controller
+  -> Service
+  -> Eloquent model/database
+
+POST /api/usage
+  -> merchant/customer/subscription/period validation
+  -> usage_events
+  -> period_usage_summaries
+
+usage:aggregate-daily
+  -> AggregateDailyUsageJob
+  -> daily_usage_summaries
+  -> period_usage_summaries
+
+billing:generate-due
+  -> GenerateInvoiceJob
+  -> invoices
+  -> invoice_items
+```
+
+Core application areas include `app/Http`, `app/Services`, `app/Jobs`, `app/Console/Commands`, `app/Models`, `database/migrations`, and `tests`.
+
+## API routes
+
+Routes are under `/api` unless noted.
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/merchants` | Create merchant |
+| GET | `/merchants/{merchant}` | Get merchant |
+| GET | `/merchants/{merchant}/plans` | List plans |
+| POST | `/merchants/{merchant}/plans` | Create plan |
+| GET | `/merchants/{merchant}/plans/{plan}` | Get plan |
+| GET | `/merchants/{merchant}/customers` | List customers |
+| POST | `/merchants/{merchant}/customers` | Create customer |
+| POST | `/merchants/{merchant}/customers/{customer}/subscriptions` | Create subscription |
+| GET | `/merchants/{merchant}/customers/{customer}/subscriptions/{subscription}` | Get subscription |
+| PATCH | `/merchants/{merchant}/customers/{customer}/subscriptions/{subscription}/plan` | Change plan |
+| POST | `/usage` | Record usage |
+| GET | `/merchants/{merchant}/dashboard` | Sanctum-protected merchant dashboard |
+| GET | `/user` | Sanctum-protected authenticated user |
+
+The usage route is throttled and is not protected by API-key authentication. `X-API-Key`, when supplied, is used to bucket usage throttling; it is not a validated API-key account. Dashboard access requires Sanctum and merchant-owner policy authorization.
+
+There is no implemented login or token-creation HTTP API. For local Postman Sanctum testing, create a personal access token in `php artisan tinker` for the owner of the merchant:
+
+```php
+$merchant = App\Models\Merchant::where('name', 'Phase 901 Merchant A')->firstOrFail();
+echo $merchant->user->createToken('postman-demo')->plainTextToken, PHP_EOL;
+```
+
+Use the returned complete plain-text token as `Authorization: Bearer <token>`.
+
+## Usage, aggregation and billing
+
+### Usage
+
+Example `POST /api/usage` body:
+
+```json
+{
+  "merchant_id": 449,
+  "customer_id": 395,
+  "idempotency_key": "demo-usage-001",
+  "quantity": 250,
+  "occurred_at": "2026-12-22 12:00:00"
+}
+```
+
+Successful creation returns HTTP 201. An identical retry returns HTTP 200 with `duplicate: true`. The application checks existing usage data and the database unique constraint `(merchant_id, event_key)` also prevents duplicate event keys.
+
+### Daily aggregation
+
+```powershell
+php artisan usage:aggregate-daily
+php artisan usage:aggregate-daily 2026-12-22
+```
+
+The command dispatches `AggregateDailyUsageJob` for relevant merchant/customer/date pairs. With `QUEUE_CONNECTION=sync`, dispatched jobs execute immediately. For asynchronous queues:
+
+```powershell
+php artisan queue:work
+```
+
+The job reconciles raw usage events in chunks and updates `daily_usage_summaries` and `period_usage_summaries`.
+
+### Due invoices
+
+```powershell
+php artisan billing:generate-due
+```
+
+The command dispatches `GenerateInvoiceJob` for active subscriptions whose configured billing period end is due. With `QUEUE_CONNECTION=sync`, jobs execute immediately; otherwise run `php artisan queue:work`.
+
+Invoice calculation is:
+
+```text
+overage units = max(0, usage units - included units)
+overage charge = overage units × overage rate
+invoice total = base charge + overage charge
+```
+
+Plan-change periods use snapshots and generate period line items according to the implemented billing policy. Review known intraday/period precision limitations before presenting exact edge cases.
+
+## Scheduler
+
+`app/Console/Kernel.php` schedules:
+
+- `usage:aggregate-daily` daily at 01:00.
+- `billing:generate-due` daily at 02:00.
+
+Local foreground scheduler:
+
+```powershell
+php artisan schedule:work
+```
+
+List scheduled tasks with:
+
+```powershell
+php artisan schedule:list
+```
+
+## Database
+
+Core tables include:
+
+- `merchants`, `plans`, `customers`
+- `subscriptions`, `subscription_periods`, `subscription_plan_changes`
+- `usage_events`
+- `daily_usage_summaries`
+- `period_usage_summaries`
+- `invoices`, `invoice_items`
+
+The raw usage table is append-oriented and summaries are read models. Relevant uniqueness and indexes include merchant/event-key usage idempotency, daily and period summary keys, and invoice period uniqueness. The project documents 5-million-plus-row considerations, but no benchmark or partition implementation is included.
+
+## Dashboard
+
+The dashboard API is:
+
+```text
+GET /api/merchants/{merchant}/dashboard
+Authorization: Bearer <Sanctum-token>
+Accept: application/json
+```
+
+It returns merchant cycle usage, included allowance, projected overage revenue, active plan, top customers, churn-risk customers, 30-day usage trend and informational system status.
+
+Browser routes:
+
+- `/` — welcome page.
+- `/dashboard/{merchant}` — authenticated merchant dashboard.
+- `/_preview/dashboard/{merchant}` — local-only preview route that logs in the merchant owner.
+
+No application login/register route is currently registered.
+
+## Caching and rate limiting
+
+Plan cache keys and TTL behavior are implemented in the plan service. Plan changes invalidate relevant cache entries. Dashboard data is cached briefly.
+
+Default usage throttling is configurable through `USAGE_RATE_LIMIT_PER_MINUTE` and defaults to 120 requests/minute in `config/billing.php`. Redis is supported by Laravel configuration, but Redis live behavior should not be claimed unless verified in the target environment.
+
+Example optional Redis environment:
+
+```dotenv
+CACHE_DRIVER=redis
+QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+PLAN_CACHE_TTL=3600
+USAGE_RATE_LIMIT_PER_MINUTE=120
+```
+
+## Postman and demo documentation
+
+- Postman collection: [docs/Subscription Billing System.postman_collection.json](docs/Subscription%20Billing%20System.postman_collection.json)
+- Short demo/reference: [docs/postman-demo-reference.md](docs/postman-demo-reference.md)
+- Assignment PDF: [docs/PHP_Senior_Developer_Mini_Task_V1.1.pdf](docs/PHP_Senior_Developer_Mini_Task_V1.1.pdf)
+- Supplementary task: [docs/task.md](docs/task.md)
+- AI implementation plan: [docs/prompt.md](docs/prompt.md)
+
+Collection URLs may contain local database IDs and should be adjusted to the current environment.
+
+## Tests
+
+Run:
+
+```powershell
 php artisan test
+```
+
+Current verified result: **40 tests passed**. The suite covers API behavior, dashboard authorization, usage idempotency, aggregation, billing calculations, plan changes and schema presence.
+
+Optional formatting check:
+
+```powershell
 .\vendor\bin\pint --test
 ```
 
-Last executed project suite in the development session: 32 passed, 0 failed. Redis live cache/queue/rate-limiter behavior was not verified in that environment.
+## Submission and prompt log
 
-## Known limitations and assumptions
+The PDF requires a prompt log under `/prompts`, containing exact prompts word-for-word and in chronological send order.
 
-- Business APIs do not implement authentication/authorization.
-- Redis availability and live Redis-backed cache/queue/rate-limit behavior are unverified.
-- Local `.env` used file cache and synchronous queue fallbacks.
-- Period-aware intraday usage/billing precision is not fully complete; period summaries are date keyed and billing has known normalization limitations.
-- Historical plan-period snapshots and invoices are not overwritten by later plan changes.
-- Dashboard is cached for 60 seconds and may briefly show stale usage.
-- The dashboard's active-plan/current-cycle fields use the first active subscription for merchants with multiple active subscriptions.
-- Previous-month usage zero is excluded from churn percentage calculation.
-- Forecasted overage is a linear average forecast, not a guaranteed invoice.
-- API keys are request-header dimensions for limiting and are not an implemented API-key management/authentication system.
-- No 5M-row benchmark or partition implementation is included.
-- The invoice scheduler dispatches due active subscriptions based on configured billing-period end dates.
+- [prompts/README.md](prompts/README.md) — folder instructions.
+- [prompts/prompt-log-template.md](prompts/prompt-log-template.md) — entry format.
+- [prompts/prompt-log.md](prompts/prompt-log.md) — currently a pending/source-verification placeholder, not an actual completed prompt history.
+
+The prompt log must be populated only from a verified chat/export/session source. Do not treat placeholder text or summaries as submission evidence.
+
+The PDF also requires a 5–10 minute walkthrough recorded in the submitter's own voice. Repository contents alone cannot verify that recording or external repository/video sharing.
