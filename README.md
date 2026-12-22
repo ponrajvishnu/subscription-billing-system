@@ -270,6 +270,14 @@ No application login/register route is currently registered.
 
 Plan cache keys and TTL behavior are implemented in the plan service. Plan changes invalidate relevant cache entries. Dashboard data is cached briefly.
 
+Laravel cache configuration supports the `array` driver. In this project, `array` is an in-process/in-memory cache store, not a shared or durable cache:
+
+- Entries are normally isolated per PHP process/request runtime and are not shared between separate application processes or workers.
+- Entries do not persist across application restarts or process/request lifetimes in a way suitable for shared production caching.
+- It can be useful for tests or single-process, short-lived development scenarios.
+- It should not be presented as production-ready shared caching for Laravel workers or multiple application processes.
+- File cache or Redis can provide shared/persistent behavior; Redis live behavior is not verified here.
+
 Default usage throttling is configurable through `USAGE_RATE_LIMIT_PER_MINUTE` and defaults to 120 requests/minute in `config/billing.php`. Redis is supported by Laravel configuration, but Redis live behavior should not be claimed unless verified in the target environment.
 
 Example optional Redis environment:
@@ -315,8 +323,8 @@ The PDF requires a prompt log under `/prompts`, containing exact prompts word-fo
 
 - [prompts/README.md](prompts/README.md) — folder instructions.
 - [prompts/prompt-log-template.md](prompts/prompt-log-template.md) — entry format.
-- [prompts/prompt-log.md](prompts/prompt-log.md) — currently a pending/source-verification placeholder, not an actual completed prompt history.
+- [prompts/prompt-log.md](prompts/prompt-log.md) — 48-entry Copilot prompt-log draft recovered from three repository-linked main-session event logs.
 
-The prompt log must be populated only from a verified chat/export/session source. Do not treat placeholder text or summaries as submission evidence.
+The log should not be represented as complete across every AI tool or session. Completeness across Cursor, Claude, other Copilot sessions/tools, archived/cloud-only sessions, and unavailable attachments has not been established.
 
 The PDF also requires a 5–10 minute walkthrough recorded in the submitter's own voice. Repository contents alone cannot verify that recording or external repository/video sharing.

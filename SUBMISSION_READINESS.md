@@ -1,54 +1,58 @@
 # Final Submission Readiness Review
 
-Review date: 2026-12-21
+Review date: 2026-12-22
 
 Verification basis:
 
 - Original Mallow Technologies assignment PDF.
 - Repository routes, migrations, models, services, jobs, scheduler, and tests.
-- Executed `php artisan test`: 32 passed, 0 failed.
+- Executed `php artisan test`: 40 passed, 0 failed.
+- Read-only local database evidence for usage summaries and invoices.
+- Repository and submission-assets inspection.
 
 Status meanings:
 
-- **Verified**: implemented and covered by executed tests or direct route/migration verification.
-- **Partially implemented**: core code exists but an assignment-sensitive limitation remains.
+- **Verified**: implemented and covered by executed tests, route/migration verification, or read-only database evidence.
+- **Partially implemented**: core code exists but an assignment-sensitive limitation or live-verification gap remains.
 - **Missing**: no complete implementation or verifiable evidence found.
 
 ## PDF requirement traceability
 
-| Requirement | Implemented feature | Relevant files | Related tests | Verification status | Remaining limitation |
-|---|---|---|---|---|---|
-| Merchants and plans | Merchant/plan create and retrieval APIs | [routes/api.php](/c:/Learn-Study-Projects/subscription-billing-system/routes/api.php), [app/Http/Controllers/Api/MerchantController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/MerchantController.php), [app/Http/Controllers/Api/PlanController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/PlanController.php), [app/Services/PlanService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/PlanService.php) | `CoreApiTest` | Verified | No authentication/authorization |
-| Customers and subscriptions | Customer create/list and subscription create/show APIs | [app/Http/Controllers/Api/CustomerController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/CustomerController.php), [app/Http/Controllers/Api/SubscriptionController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/SubscriptionController.php), [app/Services/SubscriptionService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/SubscriptionService.php) | `CoreApiTest` | Verified | Active-subscription uniqueness is application-enforced |
-| Normalized indexed schema for 5M+ events | Core normalized tables, tenant composite indexes, aggregation index, summaries | [database/migrations/](/c:/Learn-Study-Projects/subscription-billing-system/database/migrations) | `BillingSchemaTest` | Partially implemented | No 5M-row benchmark or partition implementation; partitioning remains a documented option |
-| `POST /usage` high-throughput/idempotent | Usage validation/service/controller, merchant-scoped event key unique constraint | [routes/api.php](/c:/Learn-Study-Projects/subscription-billing-system/routes/api.php), [app/Http/Controllers/Api/UsageController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/UsageController.php), [app/Services/UsageService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/UsageService.php), [database/migrations/2026_12_21_000006_create_usage_events_table.php](/c:/Learn-Study-Projects/subscription-billing-system/database/migrations/2026_12_21_000006_create_usage_events_table.php) | `UsageApiTest` | Verified | Sequential/concurrent-style test, not a true distributed/multi-process load race test |
-| Queued chunked daily aggregation | Chunked `chunkById` service/job and scheduler command | [app/Jobs/AggregateDailyUsageJob.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Jobs/AggregateDailyUsageJob.php), [app/Services/DailyUsageAggregationService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/DailyUsageAggregationService.php), [app/Console/Commands/DispatchDailyUsageAggregationCommand.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Console/Commands/DispatchDailyUsageAggregationCommand.php) | `DailyUsageAggregationTest` | Verified | Redis/worker live execution unverified |
-| Invoice at cycle end | Due invoice command/job and invoice builder | [app/Jobs/GenerateInvoiceJob.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Jobs/GenerateInvoiceJob.php), [app/Services/Billing/InvoiceBuilder.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/Billing/InvoiceBuilder.php), [app/Console/Commands/GenerateDueInvoicesCommand.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Console/Commands/GenerateDueInvoicesCommand.php) | `InvoiceBuilderTest` | Verified | Cycle/renewal edge workflow is limited |
-| Base, overage and proration math | Decimal, usage, proration and billing services | [app/Services/Billing/](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/Billing) | `DecimalAndUsageCalculatorTest`, `InvoiceBuilderTest` | Verified for implemented cases | Intraday period precision/same-day period usage remains incomplete |
-| Mid-cycle plan changes | Locked period closing/new period creation/audit | [app/Services/SubscriptionService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/SubscriptionService.php), [database/migrations/2026_12_21_000011_create_subscription_plan_changes_table.php](/c:/Learn-Study-Projects/subscription-billing-system/database/migrations/2026_12_21_000011_create_subscription_plan_changes_table.php) | `CoreApiTest` | Verified | Intraday usage-to-period precision incomplete |
-| Plan/pricing cache | Plan cache keys, TTL, invalidation | [app/Services/PlanService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/PlanService.php), [app/Models/Plan.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Models/Plan.php), [config/billing.php](/c:/Learn-Study-Projects/subscription-billing-system/config/billing.php) | `PlanCacheTest` | Partially implemented | Redis live unavailable; test infrastructure uses array/file fallback |
-| Dashboard | Merchant dashboard route/service | [app/Http/Controllers/Api/DashboardController.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Http/Controllers/Api/DashboardController.php), [app/Services/DashboardService.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Services/DashboardService.php), [routes/api.php](/c:/Learn-Study-Projects/subscription-billing-system/routes/api.php) | `DashboardApiTest` | Verified | Multi-active-subscription merchant cycle context uses first active subscription |
-| Basic usage API rate limiting | 120/min configurable usage limiter | [app/Providers/RouteServiceProvider.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Providers/RouteServiceProvider.php), [routes/api.php](/c:/Learn-Study-Projects/subscription-billing-system/routes/api.php), [config/billing.php](/c:/Learn-Study-Projects/subscription-billing-system/config/billing.php) | `PlanCacheTest` | Partially implemented | Redis live unverified; API-key management/authentication is not implemented |
-| README and assumptions | Project README | [README.md](/c:/Learn-Study-Projects/subscription-billing-system/README.md) | None | Verified | README contains known limitations |
-| Prompt log | Template and instructions only | [prompts/README.md](/c:/Learn-Study-Projects/subscription-billing-system/prompts/README.md), [prompts/prompt-log-template.md](/c:/Learn-Study-Projects/subscription-billing-system/prompts/prompt-log-template.md) | None | Missing actual prompt history | Assignment prompt log is incomplete without exact real session prompts |
-| Screen recording | No repository recording evidence found | — | — | Missing | Mandatory 5–10 minute narrated walkthrough not created in repository |
-| Private GitHub repository/shared access | Repository state cannot verify external sharing/access | — | — | Not verifiable | GitHub/private sharing and HR access cannot be verified locally |
+| Requirement | Implemented feature | Related tests/evidence | Verification status | Remaining limitation |
+|---|---|---|---|---|
+| Merchants and plans | Merchant/plan create and retrieval APIs | `CoreApiTest`, routes/controllers/services | Verified | Management APIs are not consistently authenticated/authorized |
+| Customers and subscriptions | Customer and subscription APIs | `CoreApiTest`, routes/controllers/services | Verified | Application tenant scoping is not authenticated tenant authorization |
+| Normalized indexed schema for 5M+ events | Normalized core tables, foreign keys, tenant/composite indexes and summaries | `BillingSchemaTest`, migrations | Partially implemented | No 5-million-row benchmark or partition implementation |
+| `POST /usage` high-throughput/idempotent | Usage validation/service/controller and merchant/event-key unique constraint | `UsageApiTest` | Verified for implemented cases | No true distributed/multi-process load-race or high-throughput benchmark |
+| Queued chunked daily aggregation | Chunked job/service and scheduler command | `DailyUsageAggregationTest`, read-only summary/database comparison | Verified for implementation/tests | Redis/worker live execution not verified |
+| Invoice at cycle end | Due invoice command/job and invoice builder | `InvoiceBuilderTest`, read-only database evidence | Partially verified | No currently due active subscription was available for live due-job verification |
+| Base, overage and proration math | Billing, decimal, usage and proration services | `DecimalAndUsageCalculatorTest`, `InvoiceBuilderTest` | Verified for tested rules | Intraday/same-day period precision remains incomplete |
+| Mid-cycle plan changes | Locked period closure/new period creation/audit | `CoreApiTest`, `InvoiceBuilderTest` | Verified for tested cases | Intraday usage-to-period precision remains incomplete |
+| Plan/pricing cache | Plan cache keys, TTL and invalidation | `PlanCacheTest` | Partially implemented | Redis live cache behavior not verified; array/file fallback behavior is test/local only |
+| Usage API rate limiting | Configurable 120/min default usage limiter | `PlanCacheTest`, route/provider configuration | Implemented/fallback verified | Redis live throttling not verified; `X-API-Key` is not API-key authentication |
+| Merchant dashboard | Sanctum/owner-protected API, frontend and dashboard service | `DashboardApiTest`, `DashboardAuthorizationTest`, `DashboardPageTest` | Verified for tests/routes | Multiple-active-subscription context uses first active subscription |
+| Automated tests | PHPUnit suite | `php artisan test` | 40 passed | No live infrastructure/load suite |
+| README and assumptions | Project README | [README.md](/c:/Learn-Study-Projects/subscription-billing-system/README.md) | Implemented | External/live claims remain qualified |
+| Prompt log | 48-entry Copilot log | [prompts/prompt-log.md](/c:/Learn-Study-Projects/subscription-billing-system/prompts/prompt-log.md) | Present for three local main sessions | Completeness across all AI tools/sessions and unavailable attachments is not established |
+| Screen recording | No repository recording evidence found | — | Missing | Mandatory 5–10 minute narrated walkthrough not verified |
+| Private GitHub repository/shared access | Repository remote exists; privacy/access cannot be verified locally | — | Not verifiable | Repository privacy and HR/reviewer access must be confirmed |
 
 ## Mandatory deliverable checklist
 
 | Deliverable | Status | Evidence |
 |---|---|---|
-| Complete Laravel codebase | Partial | Core phases implemented; known gaps in auth, exact intraday plan/billing precision, Redis/live infrastructure |
-| Database migrations and indexes | Implemented | 16 migration files present (base Laravel and application migrations); 5M-row partition not implemented |
-| Usage API idempotency | Implemented | Unique `(merchant_id,event_key)` and duplicate tests |
-| Queued chunked aggregation | Implemented | Job, chunking service, scheduler command |
+| Complete Laravel codebase | Partial | Core phases implemented; authentication scope, intraday precision and live infrastructure remain limited |
+| Database migrations and indexes | Implemented | Application migrations and schema tests; no 5M-row benchmark/partition evidence |
+| Usage API idempotency | Implemented | Unique `(merchant_id,event_key)` and usage API tests |
+| Queued chunked aggregation | Implemented | Job, chunking service, scheduler command and tests |
 | Billing/proration | Implemented for tested rules | Billing services and tests |
-| Mid-cycle plan changes | Implemented | Audit, periods, API/tests |
-| Cache/rate limiting | Implemented/fallback verified | Array/file tests; Redis live unverified |
-| Merchant dashboard | Implemented | Route/service/tests |
-| Automated tests | Implemented | 32 passed |
+| Mid-cycle plan changes | Implemented | Period/audit changes and tests |
+| Cache/rate limiting | Implemented/fallback verified | Plan cache/rate-limit tests; Redis live behavior unverified |
+| Merchant dashboard | Implemented | API/frontend/routes/tests |
+| Automated tests | Implemented | 40 passed |
 | README | Implemented | [README.md](/c:/Learn-Study-Projects/subscription-billing-system/README.md) |
-| Complete `/prompts` | Missing actual entries | Only README/template |
+| Prompt log | Partially verifiable | 48 entries from three local Copilot main sessions; cross-tool completeness unverified |
+| Screen recording | Missing/not verifiable | No recording found in repository |
 
 ## Tests executed
 
@@ -56,29 +60,56 @@ Status meanings:
 php artisan test
 ```
 
-Result: 32 passed, 0 failed.
+Result: **40 passed, 0 failed**.
+
+Read-only database audit at the last verification:
+
+- 1,162 daily usage summaries.
+- 1,162 period usage summaries.
+- 0 mismatches between raw usage events and both summary types.
+- 3 existing invoices and 6 invoice items.
+- 0 failed jobs.
+- 0 currently due active subscriptions in the available local database.
 
 ## Missing or unresolved items
 
-1. Exact real `/prompts` prompt history is not present.
-2. Screen recording and external repository sharing/access cannot be verified.
-3. Redis live cache/queue/rate-limit behavior was not verified.
-4. No authentication/authorization is implemented for business APIs.
-5. Intraday plan-change and usage-period precision is incomplete.
-6. No 5M-row benchmark or partition implementation.
-7. True distributed concurrent-write race/load test is absent.
-8. API-key management/authentication is absent; header is used only for throttling.
-9. No evidence of a production/deployment configuration or live multi-worker Redis/queue run.
+1. Complete prompt history across all AI tools/sessions is not established.
+2. Two referenced pasted images are unavailable locally and their contents are not reconstructed.
+3. The mandatory 5–10 minute narrated screen recording and repository recording evidence are missing.
+4. Private GitHub repository privacy and reviewer/HR sharing/access cannot be verified locally.
+5. Redis live cache/queue/rate-limit behavior was not verified.
+6. No 5-million-row benchmark or partition implementation is included.
+7. Intraday plan-change and usage-period precision remains incomplete.
+8. No live currently-due active-subscription invoice run was available in the audited local database.
+9. No live production/deployment or multi-worker queue evidence is included.
+
+## Authentication and tenant-isolation status
+
+The original Mallow Technologies PDF does not explicitly require Sanctum or API-key authentication for the management APIs or a validated API-key scheme for usage ingestion. The following are therefore documented as recommended security improvements, not as confirmed mandatory PDF requirements:
+
+- Sanctum authentication is implemented for the dashboard and `/api/user`, but not consistently for merchant, plan, customer, subscription, or usage-management APIs.
+- The dashboard additionally uses merchant-owner policy authorization.
+- Merchant, plan, customer, subscription, and usage relationship checks provide some application-level tenant scoping, but an authenticated tenant principal is not consistently enforced.
+- `X-API-Key` is read only as a usage-throttle bucket key in [app/Providers/RouteServiceProvider.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Providers/RouteServiceProvider.php). It is not a validated merchant credential or API-key authentication mechanism.
+- Validated merchant API keys associated with exactly one merchant were not implemented. This project is intentionally unchanged; implementing them is a later security enhancement decision rather than a mandatory assignment requirement identified in the PDF.
+
+These limitations should not be represented as PDF-mandated failures. They are remaining SaaS security risks and should be disclosed if submission reviewers are likely to assess tenant isolation.
+
+## Array cache
+
+Laravel's `array` cache driver is supported by Laravel configuration and can be used for tests or short-lived single-process scenarios. It is in-memory and normally not shared across application processes/workers or durable across restarts. It should not be presented as production-ready shared caching for this application.
+
+File cache or Redis may provide shared behavior depending on configuration and infrastructure. Redis behavior is not verified as live in this repository audit.
 
 ## Bugs/risks found
 
-- Exact intraday plan changes are stored, but period usage summaries are date keyed and billing may not allocate same-day usage with exact timestamp precision.
-- Dashboard context is ambiguous for multiple active subscriptions and uses the first active subscription.
-- Redis cache/queue configuration can fail if Redis is unavailable and environment variables are switched without infrastructure.
-- APIs lack authentication, so application tenant checks alone do not provide authenticated security.
-- 5M-row partition/index/EXPLAIN evidence is not included.
-- Prompt-log completeness cannot be confirmed because no actual prompt export/history was provided.
+- Management APIs lack consistently authenticated tenant principals; this is a recommended security improvement rather than a clearly stated PDF authentication mandate.
+- `X-API-Key` is used for usage throttle bucketing, not API-key authentication.
+- Dashboard cycle/plan context may use the first active subscription for a merchant with multiple active subscriptions.
+- Intraday plan changes and date-keyed period summaries can have precision limitations.
+- Redis/file/array configuration changes should not be claimed live-tested beyond available evidence.
+- Prompt-log completeness cannot be claimed across all AI tools or sessions.
 
 ## Overall readiness
 
-The codebase has substantial implemented assignment coverage and a passing local test suite, but it is **not submission-ready** under the PDF until the actual prompt log and narrated screen recording are supplied and sharing/access are arranged. Redis live verification, auth, and intraday precision should be reported or completed before claiming full production readiness.
+The codebase has substantial assignment coverage and a currently verified 40-test passing suite. **Submission readiness is not established** until the mandatory prompt-history scope, narrated walkthrough, repository/private sharing, and external access items are resolved or accurately disclosed.
