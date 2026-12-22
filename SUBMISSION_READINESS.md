@@ -32,8 +32,8 @@ Status meanings:
 | Usage API rate limiting | Configurable 120/min default usage limiter | `PlanCacheTest`, route/provider configuration | Implemented/fallback verified | Redis live throttling not verified; `X-API-Key` is not API-key authentication |
 | Merchant dashboard | Sanctum/owner-protected API, frontend and dashboard service | `DashboardApiTest`, `DashboardAuthorizationTest`, `DashboardPageTest` | Verified for tests/routes | Multiple-active-subscription context uses first active subscription |
 | Automated tests | PHPUnit suite | `php artisan test` | 40 passed | No live infrastructure/load suite |
-| README and assumptions | Project README | [README.md](/c:/Learn-Study-Projects/subscription-billing-system/README.md) | Implemented | External/live claims remain qualified |
-| Prompt log | 48-entry Copilot log | [prompts/prompt-log.md](/c:/Learn-Study-Projects/subscription-billing-system/prompts/prompt-log.md) | Present for three local main sessions | Completeness across all AI tools/sessions and unavailable attachments is not established |
+| README and assumptions | Project README | [README.md](https://github.com/ponrajvishnu/subscription-billing-system/blob/main/README.md) | Implemented | External/live claims remain qualified |
+| Prompt log | 48-entry Copilot log | [prompts/prompt-log.md](https://github.com/ponrajvishnu/subscription-billing-system/blob/main/prompts/prompt-log.md) | Present for three local main sessions | Completeness across all AI tools/sessions and unavailable attachments is not established |
 | Screen recording | No repository recording evidence found | — | Missing | Mandatory 5–10 minute narrated walkthrough not verified |
 | Private GitHub repository/shared access | Repository remote exists; privacy/access cannot be verified locally | — | Not verifiable | Repository privacy and HR/reviewer access must be confirmed |
 
@@ -50,7 +50,7 @@ Status meanings:
 | Cache/rate limiting | Implemented/fallback verified | Plan cache/rate-limit tests; Redis live behavior unverified |
 | Merchant dashboard | Implemented | API/frontend/routes/tests |
 | Automated tests | Implemented | 40 passed |
-| README | Implemented | [README.md](/c:/Learn-Study-Projects/subscription-billing-system/README.md) |
+| README | Implemented | [README.md](https://github.com/ponrajvishnu/subscription-billing-system/blob/main/README.md) |
 | Prompt log | Partially verifiable | 48 entries from three local Copilot main sessions; cross-tool completeness unverified |
 | Screen recording | Missing/not verifiable | No recording found in repository |
 
@@ -90,7 +90,7 @@ The original Mallow Technologies PDF does not explicitly require Sanctum or API-
 - Sanctum authentication is implemented for the dashboard and `/api/user`, but not consistently for merchant, plan, customer, subscription, or usage-management APIs.
 - The dashboard additionally uses merchant-owner policy authorization.
 - Merchant, plan, customer, subscription, and usage relationship checks provide some application-level tenant scoping, but an authenticated tenant principal is not consistently enforced.
-- `X-API-Key` is read only as a usage-throttle bucket key in [app/Providers/RouteServiceProvider.php](/c:/Learn-Study-Projects/subscription-billing-system/app/Providers/RouteServiceProvider.php). It is not a validated merchant credential or API-key authentication mechanism.
+- `X-API-Key` is read only as a usage-throttle bucket key in [app/Providers/RouteServiceProvider.php](https://github.com/ponrajvishnu/subscription-billing-system/blob/main/app/Providers/RouteServiceProvider.php). It is not a validated merchant credential or API-key authentication mechanism.
 - Validated merchant API keys associated with exactly one merchant were not implemented. This project is intentionally unchanged; implementing them is a later security enhancement decision rather than a mandatory assignment requirement identified in the PDF.
 
 These limitations should not be represented as PDF-mandated failures. They are remaining SaaS security risks and should be disclosed if submission reviewers are likely to assess tenant isolation.
